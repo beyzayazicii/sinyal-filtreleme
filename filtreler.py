@@ -12,8 +12,8 @@ FILTRELER = {
 
 def filtre_tasarla(tur, derece, f1, f2, fs):
     """Alçak ve yüksek geçirende sadece f1, band filtrelerinde f1 ve f2 kullanılır."""
-    if not 1 <= derece <= 10:
-        raise ValueError("Filtre derecesi 1 ile 10 arasında olmalı.")
+    if derece not in range(1, 11):
+        raise ValueError("Filtre derecesi 1 ile 10 arasında bir tam sayı olmalı.")
 
     if tur in ("Band geçiren", "Band durduran"):
         if f1 >= f2:
@@ -28,7 +28,7 @@ def filtre_tasarla(tur, derece, f1, f2, fs):
     if not (f1 > 0 and en_buyuk < fs / 2):
         raise ValueError(f"Kesim frekansı 0 ile {fs / 2:g} Hz arasında olmalı.")
 
-    return signal.butter(derece, kesim, btype=FILTRELER[tur], fs=fs, output="sos")
+    return signal.butter(int(derece), kesim, btype=FILTRELER[tur], fs=fs, output="sos")
 
 
 def filtrele(sos, x):

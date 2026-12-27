@@ -4,8 +4,10 @@ from tkinter import ttk, messagebox
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 
-from sinyaller import FS, SINYALLER, zaman
+from sinyaller import FS, SINYALLER, formulden_uret, zaman
 from filtreler import FILTRELER, filtre_tasarla, filtrele, frekans_cevabi, spektrum
+
+FORMUL = "Kendi formülüm"
 
 
 def sayi_oku(kutu, ad):
@@ -24,10 +26,12 @@ class Uygulama:
         panel = ttk.Frame(pencere, padding=12)
         panel.pack(side="left", fill="y")
 
-        self.sinyal = self.secim_ekle(panel, "Giriş sinyali", list(SINYALLER))
+        self.sinyal = self.secim_ekle(panel, "Giriş sinyali", list(SINYALLER) + [FORMUL])
+        self.sinyal.bind("<<ComboboxSelected>>", self.sinyal_degisti)
         self.frekanslar = self.kutu_ekle(panel, "Sinyal frekansları (Hz)", "5 50 200")
         ttk.Label(panel, text="Toplam için boşlukla ayırın.\nDiğerlerinde ilk değer kullanılır.",
                   foreground="gray").pack(anchor="w")
+        self.formul = self.kutu_ekle(panel, "Formül x(t)", "2*sin(2*pi*5*t) + cos(2*pi*80*t)")
 
         self.filtre = self.secim_ekle(panel, "Filtre türü", list(FILTRELER))
         self.filtre.bind("<<ComboboxSelected>>", self.filtre_degisti)
@@ -44,6 +48,7 @@ class Uygulama:
         NavigationToolbar2Tk(self.tuval, sag)
         self.tuval.get_tk_widget().pack(fill="both", expand=True)
 
+        self.sinyal_degisti()
         self.filtre_degisti()
         self.cizdir()
 
@@ -60,6 +65,11 @@ class Uygulama:
         kutu.insert(0, deger)
         kutu.pack(anchor="w")
         return kutu
+
+    def sinyal_degisti(self, olay=None):
+        formul_secili = self.sinyal.get() == FORMUL
+        self.formul.config(state="normal" if formul_secili else "disabled")
+        self.frekanslar.config(state="disabled" if formul_secili else "normal")
 
     def filtre_degisti(self, olay=None):
         # üst kesim sadece band filtrelerinde gerekli
@@ -78,19 +88,25 @@ class Uygulama:
                 raise ValueError(f"Sinyal frekansı 0 ile {FS / 2:g} Hz arasında olmalı.")
         return liste
 
+    def giris_sinyali(self, t):
+        if self.sinyal.get() == FORMUL:
+            return formulden_uret(self.formul.get(), t)
+        return SINYALLER[self.sinyal.get()](self.frekanslari_oku(), t)
+
     def cizdir(self):
+        t = zaman()
         try:
-            frekanslar = self.frekanslari_oku()
+            x = self.giris_sinyali(t)
             f1 = sayi_oku(self.f1, "Kesim frekansı")
-            f2 = sayi_oku(self.f2, "Üst kesim frekansı")
-            derece = int(sayi_oku(self.derece, "Filtre derecesi"))
+            f2 = None
+            if self.filtre.get().startswith("Band"):
+                f2 = sayi_oku(self.f2, "Üst kesim frekansı")
+            derece = sayi_oku(self.derece, "Filtre derecesi")
             sos = filtre_tasarla(self.filtre.get(), derece, f1, f2, FS)
         except ValueError as hata:
             messagebox.showerror("Hatalı giriş", str(hata))
             return
 
-        t = zaman()
-        x = SINYALLER[self.sinyal.get()](frekanslar, t)
         y = filtrele(sos, x)
 
         self.sekil.clear()
